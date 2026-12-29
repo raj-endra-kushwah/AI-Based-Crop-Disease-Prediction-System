@@ -1,79 +1,67 @@
-import altair as alt
 import pandas as pd
 import streamlit as st
 from utils import render_hero
 
 render_hero(
-    "📋 Session Summary & Scan History",
-    "Track every leaf you've analyzed in this session, inspect trends, and export your results.",
+    "Field Reports // Session Summary",
+    "Live breakdown of every leaf scanned in this session with CSV export.",
 )
 
-history = st.session_state.history
+history = st.session_state.get("history", [])
 if not history:
-    st.info("No leaves scanned yet! Head to **Upload Image** or **Camera Scan** to start building your session summary.")
+    st.info("No leaves scanned yet! Head to **Scanner** or **Camera Scan** to start building your report.")
     st.stop()
 
-df = pd.DataFrame(history).drop(columns=["_id"])
+df = pd.DataFrame(history).drop(columns=["_id"], errors="ignore")
 total = len(df)
-healthy_count = int((df["Status"] == "Healthy").sum())
-diseased_count = total - healthy_count
-avg_conf = df["Confidence (%)"].mean()
+healthy = int((df["Status"] == "Healthy").sum())
+diseased = total - healthy
+avg_conf = float(df["Confidence (%)"].mean())
 
-m1, m2, m3, m4 = st.columns(4)
-m1.metric("Total Scans", total)
-m2.metric("Healthy Leaves", healthy_count)
-m3.metric("Diseased Leaves", diseased_count)
-m4.metric("Avg Confidence", f"{avg_conf:.1f}%")
-
-st.divider()
-c1, c2 = st.columns(2, gap="large")
-with c1:
-    status_counts = df["Status"].value_counts().reset_index()
-    status_counts.columns = ["Status", "Count"]
-    pie = (
-        alt.Chart(status_counts)
-        .mark_arc(innerRadius=50)
-        .encode(
-            theta="Count:Q",
-            color=alt.Color(
-                "Status:N",
-                scale=alt.Scale(domain=["Healthy", "Diseased"], range=["#16a34a", "#f97316"]),
-            ),
-            tooltip=["Status", "Count"],
-        )
-        .properties(height=280, title="Healthy vs. Diseased")
-    )
-    st.altair_chart(pie, use_container_width=True)
-
-with c2:
-    crop_counts = df["Crop"].value_counts().reset_index()
-    crop_counts.columns = ["Crop", "Count"]
-    bar = (
-        alt.Chart(crop_counts)
-        .mark_bar(cornerRadiusEnd=6, color="#059669")
-        .encode(
-            x=alt.X("Count:Q", axis=alt.Axis(tickMinStep=1)),
-            y=alt.Y("Crop:N", sort="-x", title=None),
-            tooltip=["Crop", "Count"],
-        )
-        .properties(height=280, title="Scans by Crop")
-    )
-    st.altair_chart(bar, use_container_width=True)
-
-st.subheader("Full Scan Log")
+html = (
+    '<div class="nb-kpi-row">'
+    f'<div class="nb-kpi"><div class="nb-kpi-label">Total Scanned</div><div class="nb-kpi-val">{total}</div></div>'
+    f'<div class="nb-kpi lime"><div class="nb-kpi-label">Healthy Leaves</div><div class="nb-kpi-val">{healthy}</div></div>'
+    f'<div class="nb-kpi orange"><div class="nb-kpi-label">Threats Flagged</div><div class="nb-kpi-val">{diseased}</div></div>'
+    f'<div class="nb-kpi"><div class="nb-kpi-label">Mean Confidence</div><div class="nb-kpi-val">{avg_conf:.1f}%</div></div>'
+    '</div>'
+)
+st.markdown(html, unsafe_allow_html=True)
+st.markdown(
+    '<div class="nb-panel"><div class="nb-panel-head"><span>SCAN LOG</span><span>LIVE SESSION</span></div></div>',
+    unsafe_allow_html=True,
+)
 st.dataframe(df, use_container_width=True, hide_index=True)
-
-btn1, btn2 = st.columns([1, 4])
-with btn1:
-    csv = df.to_csv(index=False).encode("utf-8")
+c_dl, c_clr = st.columns([2, 1])
+with c_dl:
     st.download_button(
-        "⬇️ Download History (CSV)",
-        data=csv,
-        file_name="crop_disease_session_history.csv",
+        "Download Full Session CSV",
+        data=df.to_csv(index=False).encode("utf-8"),
+        file_name="florascan_session_summary.csv",
         mime="text/csv",
         use_container_width=True,
     )
-with btn2:
-    if st.button("🗑️ Clear Session History"):
+with c_clr:
+    if st.button("Clear Session History", use_container_width=True):
         st.session_state.history = []
         st.rerun()
+headers = "".join(f"<th>{col}</th>" for col in df.columns)
+rows = ""
+for _, row in df.iterrows():
+    cells = ""
+    for col in df.columns:
+        val = row[col]
+        if col == "Status":
+            cls = "nb-badge-ok" if val == "Healthy" else "nb-badge-bad"
+            cells += f'<td><span class="{cls}">{val}</span></td>'
+        else:
+            cells += f"<td>{val}</td>"
+    rows += f"<tr>{cells}</tr>"
+
+table_html = (
+    '<div class="nb-panel">'
+    '<div class="nb-panel-head"><span>SCAN LOG</span><span>LIVE SESSION</span></div>'
+    f'<div class="nb-table-wrap"><table class="nb-table"><thead><tr>{headers}</tr></thead><tbody>{rows}</tbody></table></div>'
+    '</div>'
+)
+st.markdown(table_html, unsafe_allow_html=True)
