@@ -119,9 +119,3 @@ Open your browser at **`http://localhost:8501`**.
 - **Grad-CAM Heatmap:** Toggle **"Show Grad-CAM Heatmap (AI Focus Area)"** above the Optical Scanner to see where the CNN focused its attention.
 - **Theme Switcher:** Click **Settings** in the top navigation bar to toggle instantly between **Light Mode** (Cream Field Tool) and **Dark Mode** (Night Field Tool).
 - **Adjust Thresholds:** Use the **Settings** sliders to control how many top predictions are displayed and set your confidence warning threshold.
-
----
-
-## License
-
-This project is open source and available under the [MIT License](LICENSE).
